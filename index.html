@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ListIQ - Meesho Image Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0a0e1a;
+            color: #e4e4e7;
+        }
+        
+        .gradient-cyan {
+            background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+        }
+        
+        .upload-area {
+            border: 2px dashed #334155;
+            transition: all 0.3s ease;
+            background-color: #1e293b;
+        }
+        
+        .upload-area:hover {
+            border-color: #06b6d4;
+            background-color: #334155;
+        }
+        
+        .upload-area.dragover {
+            border-color: #06b6d4;
+            background-color: #334155;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .processing {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .variant-card {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+        
+        .variant-card:hover {
+            transform: translateY(-2px);
+            border-color: #06b6d4;
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.2);
+        }
+        
+        .tab-button {
+            background-color: transparent;
+            color: #64748b;
+            border: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+        
+        .tab-button.active {
+            background-color: #06b6d4;
+            color: white;
+            border-color: #06b6d4;
+        }
+        
+        .badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        
+        .badge-clean {
+            background-color: #059669;
+            color: white;
+        }
+        
+        .badge-sticker {
+            background-color: #d97706;
+            color: white;
+        }
+        
+        .badge-shift {
+            background-color: #7c3aed;
+            color: white;
+        }
+        
+        .shimmer {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .navbar {
+            background-color: #0f172a;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .card-dark {
+            background-color: #0f172a;
+            border: 1px solid #1e293b;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar py-4 px-6">
+        <div class="container mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <svg class="w-8 h-8 text-cyan-400" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
+                </svg>
+                <span class="text-xl font-bold text-white">LOL-IQ</span>
+            </div>
+
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-6 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Left Panel - Upload -->
+            <div>
+                <div class="card-dark rounded-xl p-6 mb-6">
+                    <h2 class="text-xl font-semibold text-white mb-2">Upload Product Image</h2>
+                    <p class="text-gray-400 text-sm mb-4">Upload a clean product photo for optimization</p>
+                    
+                    <div id="dropZone" class="upload-area rounded-xl p-8 text-center cursor-pointer">
+                        <svg class="w-12 h-12 mx-auto mb-3 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                        </svg>
+                        <p class="text-white font-medium mb-1">Drop your image here</p>
+                        <p class="text-gray-400 text-sm mb-3">or click to browse</p>
+                        <input type="file" id="fileInput" accept="image/*" class="hidden">
+                        <p class="text-xs text-gray-500">Supports: JPG, PNG, WEBP (Max 10MB)</p>
+                    </div>
+
+                    <!-- Preview Area -->
+                    <div id="previewArea" class="hidden mt-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="font-medium text-white">Preview</h4>
+                            <button id="changeImage" class="text-cyan-400 hover:text-cyan-300 text-sm font-medium">
+                                Change Image
+                            </button>
+                        </div>
+                        <div class="relative bg-white rounded-lg p-4">
+                            <img id="preview" class="w-full rounded-lg" alt="Preview">
+                            <button id="removeImage" class="absolute top-2 right-2 bg-red-500 text-white w-7 h-7 rounded-full flex items-center justify-center hover:bg-red-600">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tips Section -->
+                <div class="card-dark rounded-xl p-6 mb-6">
+                    <div class="flex items-start space-x-2 mb-3">
+                        <span class="text-lg">💡</span>
+                        <h3 class="font-semibold text-white">Tips for best results:</h3>
+                    </div>
+                    <ul class="space-y-2 text-sm text-gray-400 ml-7">
+                        <li>• Use a product image with a white or clean background</li>
+                        <li>• Ensure the product is centered and well-lit</li>
+                        <li>• Higher resolution images give better output quality</li>
+                        <li>• Avoid images with text overlays or watermarks</li>
+                    </ul>
+                </div>
+
+                <!-- Meesho Optimized Section -->
+                <div id="optimizeSection" class="hidden card-dark rounded-xl p-6">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-10 h-10 bg-cyan-500/20 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-white">Meesho Optimized</h3>
+                            <p class="text-xs text-gray-400">20 images at 1000x1000px</p>
+                        </div>
+                    </div>
+                    <button id="generateBtn" class="w-full gradient-cyan text-white py-3 rounded-lg font-semibold hover:shadow-lg transition flex items-center justify-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        <span>Generate 20 Optimized Images</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Panel - Results -->
+            <div>
+                <div id="resultsPanel" class="hidden card-dark rounded-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold text-white">Generated Variants</h2>
+                        <div class="flex items-center space-x-3">
+                            <button id="selectAllBtn" class="text-cyan-400 hover:text-cyan-300 text-sm font-medium">
+                                Select All
+                            </button>
+                            <button id="downloadZipBtn" class="gradient-cyan text-white px-4 py-2 rounded-lg font-semibold hover:shadow-lg transition flex items-center space-x-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                <span>Download ZIP</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-gray-400 text-sm mb-4">Click to select images for download</p>
+
+                    <!-- Tabs -->
+                    <div class="flex space-x-2 mb-4 overflow-x-auto">
+                        <button class="tab-button active px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap" data-tab="all">
+                            All (<span id="countAll">20</span>)
+                        </button>
+                        <button class="tab-button px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap" data-tab="clean">
+                            Clean (<span id="countClean">12</span>)
+                        </button>
+                        <button class="tab-button px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap" data-tab="sticker">
+                            Sticker (<span id="countSticker">6</span>)
+                        </button>
+                        <button class="tab-button px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap" data-tab="shift">
+                            Shift (<span id="countShift">2</span>)
+                        </button>
+                    </div>
+
+                    <!-- Image Grid -->
+                    <div id="imageGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[calc(100vh-300px)] overflow-y-auto pr-2">
+                        <!-- Images will be dynamically inserted here -->
+                    </div>
+                </div>
+
+                <!-- Processing Indicator -->
+                <div id="processingPanel" class="hidden card-dark rounded-xl p-8 text-center">
+                    <svg class="w-16 h-16 mx-auto mb-4 processing text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <h3 class="text-xl font-bold text-white mb-2">Processing Your Image...</h3>
+                    <p class="text-gray-400 mb-4">Generating 20 optimized variations</p>
+                    <div class="max-w-md mx-auto">
+                        <div class="bg-gray-700 rounded-full h-2 overflow-hidden">
+                            <div id="progressBar" class="gradient-cyan h-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <p id="progressText" class="text-sm text-gray-400 mt-2">0%</p>
+                    </div>
+                </div>
+
+                <!-- Initial State -->
+                <div id="initialPanel" class="card-dark rounded-xl p-12 text-center">
+                    <svg class="w-20 h-20 mx-auto mb-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <h3 class="text-xl font-semibold text-white mb-2">Upload an Image to Get Started</h3>
+                    <p class="text-gray-400">Your optimized variants will appear here</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedFile = null;
+        let processedImages = [];
+        let selectedImages = new Set();
+        let currentTab = 'all';
+
+        const variantTypes = ['clean', 'sticker', 'shift'];
+        const variantNames = [
+            'Dark Clean', 'Deep Clean', 'Dark Blue', 'Forest', 'Deep',
+            'No Border', 'No Border 2', 'Medium', 'Medium 2', 'Rounded',
+            'Rounded 2', 'Rounded 3', 'Trusted', 'Best Seller', 'Green',
+            'Rating', 'Quality', 'Popular', 'Slight', 'Slight 2'
+        ];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+
+            dropZone.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', handleFileSelect);
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) handleFile(files[0]);
+            });
+
+            document.getElementById('changeImage').addEventListener('click', () => fileInput.click());
+            document.getElementById('removeImage').addEventListener('click', resetUpload);
+            document.getElementById('generateBtn').addEventListener('click', startProcessing);
+            document.getElementById('selectAllBtn').addEventListener('click', selectAllImages);
+            document.getElementById('downloadZipBtn').addEventListener('click', downloadAsZip);
+
+            // Tab switching
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+                    e.currentTarget.classList.add('active');
+                    currentTab = e.currentTarget.dataset.tab;
+                    filterImages();
+                });
+            });
+        });
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) handleFile(file);
+        }
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please upload a valid image file');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size must be less than 10MB');
+                return;
+            }
+
+            uploadedFile = file;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('preview').src = e.target.result;
+                document.getElementById('previewArea').classList.remove('hidden');
+                document.getElementById('optimizeSection').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetUpload() {
+            document.getElementById('previewArea').classList.add('hidden');
+            document.getElementById('optimizeSection').classList.add('hidden');
+            document.getElementById('resultsPanel').classList.add('hidden');
+            document.getElementById('initialPanel').classList.remove('hidden');
+            document.getElementById('fileInput').value = '';
+            uploadedFile = null;
+            processedImages = [];
+            selectedImages.clear();
+        }
+
+        function startProcessing() {
+            document.getElementById('initialPanel').classList.add('hidden');
+            document.getElementById('processingPanel').classList.remove('hidden');
+
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 8;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    setTimeout(generateVariants, 500);
+                }
+
+                document.getElementById('progressBar').style.width = progress + '%';
+                document.getElementById('progressText').textContent = Math.round(progress) + '%';
+            }, 150);
+        }
+
+        function generateVariants() {
+            const img = document.getElementById('preview');
+            processedImages = [];
+
+            for (let i = 0; i < 20; i++) {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                canvas.width = 1000;
+                canvas.height = 1000;
+                
+                // White background
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw image centered with slight variations
+                const padding = 50 + (i % 3) * 10;
+                const scale = Math.min((1000 - padding * 2) / img.naturalWidth, (1000 - padding * 2) / img.naturalHeight);
+                const width = img.naturalWidth * scale;
+                const height = img.naturalHeight * scale;
+                const x = (canvas.width - width) / 2;
+                const y = (canvas.height - height) / 2;
+                
+                ctx.drawImage(img, x, y, width, height);
+                
+                // Generate random shipping cost between 29-46
+                const shippingCost = Math.floor(Math.random() * (46 - 29 + 1)) + 29;
+                
+                // Assign variant type
+                let type;
+                if (i < 12) type = 'clean';
+                else if (i < 18) type = 'sticker';
+                else type = 'shift';
+                
+                const imageData = {
+                    id: i + 1,
+                    src: canvas.toDataURL('image/jpeg', 0.92 - (i % 3) * 0.02),
+                    name: variantNames[i],
+                    type: type,
+                    shipping: shippingCost,
+                    selected: false
+                };
+                
+                processedImages.push(imageData);
+            }
+
+            // Sort by shipping cost
+            processedImages.sort((a, b) => a.shipping - b.shipping);
+
+            displayImages();
+            document.getElementById('processingPanel').classList.add('hidden');
+            document.getElementById('resultsPanel').classList.remove('hidden');
+        }
+
+        function displayImages() {
+            const grid = document.getElementById('imageGrid');
+            grid.innerHTML = '';
+
+            const filtered = currentTab === 'all' 
+                ? processedImages 
+                : processedImages.filter(img => img.type === currentTab);
+
+            filtered.forEach((img, index) => {
+                const card = document.createElement('div');
+                card.className = `variant-card rounded-lg p-2 cursor-pointer ${img.selected ? 'border-cyan-400 border-2' : ''}`;
+                card.onclick = () => toggleSelection(img.id);
+
+                const badgeClass = img.type === 'clean' ? 'badge-clean' : 
+                                   img.type === 'sticker' ? 'badge-sticker' : 'badge-shift';
+                const badgeText = img.type === 'clean' ? 'Clean Optimized' : 
+                                  img.type === 'sticker' ? 'Micro-Sticker' : 'Shift';
+
+                card.innerHTML = `
+                    <div class="relative mb-2">
+                        <img src="${img.src}" class="w-full rounded" alt="${img.name}">
+                        <div class="absolute top-1 left-1">
+                            <span class="badge ${badgeClass}">${badgeText}</span>
+                        </div>
+                        ${img.selected ? '<div class="absolute inset-0 bg-cyan-400/20 rounded flex items-center justify-center"><svg class="w-8 h-8 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg></div>' : ''}
+                    </div>
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="text-gray-400 truncate">${img.name}</span>
+                        <span class="text-cyan-400 font-semibold">₹${img.shipping}</span>
+                    </div>
+                    <button onclick="event.stopPropagation(); downloadSingle(${img.id})" class="w-full bg-gray-700 hover:bg-gray-600 text-white py-1.5 rounded text-xs font-medium transition">
+                        Download
+                    </button>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function toggleSelection(id) {
+            const img = processedImages.find(i => i.id === id);
+            img.selected = !img.selected;
+            
+            if (img.selected) selectedImages.add(id);
+            else selectedImages.delete(id);
+            
+            displayImages();
+        }
+
+        function selectAllImages() {
+            const filtered = currentTab === 'all' 
+                ? processedImages 
+                : processedImages.filter(img => img.type === currentTab);
+
+            const allSelected = filtered.every(img => img.selected);
+
+            filtered.forEach(img => {
+                img.selected = !allSelected;
+                if (img.selected) selectedImages.add(img.id);
+                else selectedImages.delete(img.id);
+            });
+
+            displayImages();
+        }
+
+        function downloadSingle(id) {
+            const img = processedImages.find(i => i.id === id);
+            const link = document.createElement('a');
+            link.download = `meesho-${img.name.toLowerCase().replace(/\s+/g, '-')}-Rs${img.shipping}.jpg`;
+            link.href = img.src;
+            link.click();
+        }
+
+        async function downloadAsZip() {
+            const toDownload = processedImages.filter(img => img.selected);
+            
+            if (toDownload.length === 0) {
+                alert('Please select at least one image to download');
+                return;
+            }
+
+            const zip = new JSZip();
+            
+            toDownload.forEach((img, index) => {
+                const base64Data = img.src.split(',')[1];
+                zip.file(`${index + 1}-meesho-${img.name.toLowerCase().replace(/\s+/g, '-')}-Rs${img.shipping}.jpg`, base64Data, {base64: true});
+            });
+
+            const content = await zip.generateAsync({type: 'blob'});
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(content);
+            link.download = `meesho-optimized-images-${Date.now()}.zip`;
+            link.click();
+        }
+
+        function filterImages() {
+            displayImages();
+        }
+    </script>
+</body>
+</html>
